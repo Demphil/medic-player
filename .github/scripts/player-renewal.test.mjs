@@ -13,12 +13,22 @@ test('all five watch documents load the shared protected player and keep their e
   }
   const player = readFileSync(new URL('../../player.js', import.meta.url), 'utf8');
   const start = player.indexOf('function embedSrc('), end = player.indexOf('function openEmbedModal(');
-  const make = vm.runInNewContext(player.slice(start, end) + ';iframeCode', {
-    activeMatchId: '05064624034602802212', embeddedMatchId: '', entry: '', URL,
-    window: { location: { origin: 'https://fabor.sbs' } },
-  });
-  assert.match(make(), /src="https:\/\/fabor\.sbs\/watch\.html\?match=05064624034602802212"/);
-  assert.match(make(), /referrerpolicy="no-referrer"/);
+  for (const origin of ['https://medic.cymru', 'https://fabor.sbs']) {
+    const make = vm.runInNewContext(player.slice(start, end) + ';iframeCode', {
+      activeMatchId: '05064624034602802212', embeddedMatchId: '', entry: '', URL,
+      window: { location: { origin } },
+    });
+    assert.ok(make().includes(`src="${origin}/watch.html?match=05064624034602802212"`));
+    assert.match(make(), /referrerpolicy="no-referrer"/);
+  }
+});
+
+test('Medic owns its Pages hostname without reusing another site ad zone', () => {
+  assert.equal(readFileSync(new URL('../../CNAME', import.meta.url), 'utf8').trim(), 'medic.cymru');
+  const context = { window: {}, URL };
+  vm.runInNewContext(readFileSync(new URL('../../config/monetagDomains.js', import.meta.url), 'utf8'), context);
+  assert.equal(context.window.MonetagDomains.resolve('medic.cymru'), null);
+  assert.equal(context.window.MonetagDomains.resolve('fabor.sbs').multitagZoneId, '305126');
 });
 
 for (const native of [false, true]) test(`automatic renewal preserves the existing ${native ? 'native' : 'Hls.js'} connection and selected server`, async () => {
